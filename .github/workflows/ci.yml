@@ -113,7 +113,20 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $url = 'https://archive.org/download/magix-vegas-pro-v-22-2025x-64/MAGIX_VEGAS_ProV22_2025x64.iso/MAGIX_VEGAS_ProV22_2025x64.exe'
           $installer = Join-Path $env:RUNNER_TEMP 'MAGIX_VEGAS_ProV22_2025x64.exe'
-          Invoke-WebRequest -Uri $url -OutFile $installer -MaximumRetryCount 3 -RetryIntervalSec 10
+          # Archive.org can close long HTTP responses early. Retry while
+          # resuming the partial download rather than discarding progress.
+          $downloaded = $false
+          for ($attempt = 1; $attempt -le 8; $attempt++) {
+            Write-Host "Downloading VEGAS Pro (attempt $attempt/8)"
+            & curl.exe --fail --location --silent --show-error --connect-timeout 30 --max-time 1200 --retry 3 --retry-delay 5 --retry-all-errors --continue-at - --output $installer $url
+            if ($LASTEXITCODE -eq 0) {
+              $downloaded = $true
+              break
+            }
+            Write-Warning "Download failed with curl exit code $LASTEXITCODE"
+            if ($attempt -lt 8) { Start-Sleep -Seconds 15 }
+          }
+          if (-not $downloaded) { throw 'VEGAS Pro download failed after 8 attempts' }
           if (-not (Test-Path $installer) -or (Get-Item $installer).Length -lt 1MB) {
             throw 'VEGAS Pro installer download is missing or unexpectedly small'
           }
