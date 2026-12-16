@@ -203,6 +203,17 @@ jobs:
             throw 'VEGAS Pro 22 executable not found after MSI installation'
           }
           Write-Host "VEGAS Pro installed: $installed"
+          $vegasRoot = Split-Path -Parent $installed
+          $ofxDir = Join-Path $vegasRoot 'OFX Video Plug-Ins'
+          if (-not (Test-Path -LiteralPath $ofxDir -PathType Container)) {
+            throw "VEGAS Pro 22 installed, but expected OFX plugins are missing: $ofxDir"
+          }
+          $bundles = @(Get-ChildItem -LiteralPath $ofxDir -Directory -Filter '*.ofx.bundle')
+          if ($bundles.Count -eq 0) {
+            throw "No OFX bundles found in freshly installed VEGAS Pro 22: $ofxDir"
+          }
+          Write-Host "Using $($bundles.Count) OFX bundles from $ofxDir"
+          "OPENVEGAS_TEST_VEGAS_ROOT=$vegasRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Test
         if: steps.build_app.outcome == 'success'
