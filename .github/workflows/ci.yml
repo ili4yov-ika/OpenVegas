@@ -106,29 +106,49 @@ jobs:
       - name: Download VEGAS Pro 22 (Windows)
         if: runner.os == 'Windows' && steps.build_app.outcome == 'success'
         shell: pwsh
-        timeout-minutes: 35
+        timeout-minutes: 30
+        env:
+          VEGAS_INSTALLER_MIRROR_URL: ${{ vars.VEGAS_PRO_22_INSTALLER_URL }}
+          VEGAS_INSTALLER_SHA256: ${{ vars.VEGAS_PRO_22_INSTALLER_SHA256 }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $url = 'https://archive.org/download/magix-vegas-pro-v-22-2025x-64/MAGIX_VEGAS_ProV22_2025x64.iso/MAGIX_VEGAS_ProV22_2025x64.exe'
+          $archiveUrl = 'https://archive.org/download/magix-vegas-pro-v-22-2025x-64/MAGIX_VEGAS_ProV22_2025x64.iso/MAGIX_VEGAS_ProV22_2025x64.exe'
           $installer = Join-Path $env:RUNNER_TEMP 'MAGIX_VEGAS_ProV22_2025x64.exe'
-          # Archive.org can close long HTTP responses early. Retry while
-          # resuming the partial download rather than discarding progress.
+          $partial = "$installer.partial"
+          $urls = @()
+          if (-not [string]::IsNullOrWhiteSpace($env:VEGAS_INSTALLER_MIRROR_URL)) {
+            $urls += $env:VEGAS_INSTALLER_MIRROR_URL.Trim()
+          }
+          $urls += $archiveUrl
           $downloaded = $false
-          for ($attempt = 1; $attempt -le 8; $attempt++) {
-            Write-Host "Downloading VEGAS Pro (attempt $attempt/8)"
-            & curl.exe --fail --location --silent --show-error --connect-timeout 30 --max-time 1200 --retry 3 --retry-delay 5 --retry-all-errors --continue-at - --output $installer $url
-            if ($LASTEXITCODE -eq 0) {
-              $downloaded = $true
-              break
+          foreach ($url in ($urls | Select-Object -Unique)) {
+            for ($attempt = 1; $attempt -le 4; $attempt++) {
+              # Range resume is not supported by every Archive.org edge server.
+              # Never append to an incomplete download; use a fresh temporary file.
+              Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
+              Write-Host "Downloading VEGAS Pro (attempt $attempt/4 from $([uri]$url).Host)"
+              & curl.exe --fail --location --silent --show-error --connect-timeout 30 --max-time 300 --retry 0 --output $partial $url
+              $exitCode = $LASTEXITCODE
+              if ($exitCode -eq 0 -and (Test-Path $partial) -and (Get-Item $partial).Length -ge 1MB) {
+                Move-Item -LiteralPath $partial -Destination $installer -Force
+                $downloaded = $true
+                break
+              }
+              Write-Warning "Download failed (curl exit code $exitCode); discarding partial file"
+              Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
+              if ($attempt -lt 4) { Start-Sleep -Seconds (10 * $attempt) }
             }
-            Write-Warning "Download failed with curl exit code $LASTEXITCODE"
-            if ($attempt -lt 8) { Start-Sleep -Seconds 15 }
+            if ($downloaded) { break }
           }
-          if (-not $downloaded) { throw 'VEGAS Pro download failed after 8 attempts' }
-          if (-not (Test-Path $installer) -or (Get-Item $installer).Length -lt 1MB) {
-            throw 'VEGAS Pro installer download is missing or unexpectedly small'
+          if (-not $downloaded) {
+            throw 'VEGAS Pro download failed. Archive.org may be unavailable; configure repository variable VEGAS_PRO_22_INSTALLER_URL with a reliable authorized mirror.'
           }
-          Write-Host "Installer SHA-256: $((Get-FileHash $installer -Algorithm SHA256).Hash)"
+          $sha256 = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "Installer SHA-256: $sha256"
+          if (-not [string]::IsNullOrWhiteSpace($env:VEGAS_INSTALLER_SHA256) -and
+              $sha256 -ne $env:VEGAS_INSTALLER_SHA256.Trim().ToLowerInvariant()) {
+            throw 'VEGAS Pro installer SHA-256 does not match VEGAS_PRO_22_INSTALLER_SHA256'
+          }
 
       - name: Install VEGAS Pro 22 (Windows)
         if: runner.os == 'Windows' && steps.build_app.outcome == 'success'
