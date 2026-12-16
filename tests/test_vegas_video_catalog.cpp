@@ -7,6 +7,7 @@
 #include "io/MediaMime.h"
 #include "plugins/VegasVideoPluginCatalog.h"
 #include "TestQtApp.h"
+#include "VegasTestInstall.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -36,18 +37,12 @@ void ensureQtApp(int &, char **)
  */
 QString samplesVegasRoot()
 {
-    const QString rel = QStringLiteral("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES");
-    const QDir cwd(QDir::currentPath());
-    const QString fromCwd = cwd.absoluteFilePath(rel);
-    const QString fromRepo = QDir(QCoreApplication::applicationDirPath())
-                                 .absoluteFilePath(QStringLiteral("../../") + rel);
-    const QString found = QDir(fromCwd).exists()      ? fromCwd
-                          : QDir(fromRepo).exists()   ? fromRepo
-                                                      : SamplePaths::resolveProjectPath(rel);
-    if (!found.isEmpty()) {
-        VegasVideoPluginCatalog::setDiscoveryRoots({QDir(found).absolutePath()});
+    const QString root = openvegas::test::vegasPro22Root();
+    if (openvegas::test::hasVegasPro22Ofx(root)) {
+        VegasVideoPluginCatalog::setDiscoveryRoots({root});
+        return root;
     }
-    return found;
+    return {};
 }
 
 } // namespace
@@ -61,7 +56,7 @@ TEST_CASE("Vegas video catalog parses Vfx1 bundle from samples", "[video-fx][veg
 
     const QString root = samplesVegasRoot();
     if (root.isEmpty() || !QDir(root).exists()) {
-        SKIP("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES not available");
+        SKIP("VEGAS Pro 22 OFX plugins not available");
     }
 
     VegasVideoPluginCatalog::invalidateCache();
@@ -98,7 +93,7 @@ TEST_CASE("resolveVideoFxSlot maps Svfx chromablur to catalog entry", "[video-fx
 
     const QString root = samplesVegasRoot();
     if (root.isEmpty() || !QDir(root).exists()) {
-        SKIP("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES not available");
+        SKIP("VEGAS Pro 22 OFX plugins not available");
     }
     VegasVideoPluginCatalog::invalidateCache();
     VegasVideoPluginCatalog::discover({root});
@@ -173,7 +168,7 @@ TEST_CASE("Real VEGAS Chroma Blur OFX plugin loads and processes a frame", "[vid
 
     const QString root = samplesVegasRoot();
     if (root.isEmpty() || !QDir(root).exists()) {
-        SKIP("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES not available");
+        SKIP("VEGAS Pro 22 OFX plugins not available");
     }
 
     VegasVideoPluginCatalog::invalidateCache();
@@ -203,7 +198,7 @@ TEST_CASE("OfxHost::effectIndexMap resolves real effect identifiers in Vfx1.ofx"
     ensureQtApp(argc, argv);
     const QString root = samplesVegasRoot();
     if (root.isEmpty() || !QDir(root).exists()) {
-        SKIP("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES not available");
+        SKIP("VEGAS Pro 22 OFX plugins not available");
     }
     VegasVideoPluginCatalog::invalidateCache();
     VegasVideoPluginCatalog::discover({root});
@@ -229,7 +224,7 @@ TEST_CASE("OfxHost::load Load+Describe succeed for a real Vegas OFX plug-in",
     ensureQtApp(argc, argv);
     const QString root = samplesVegasRoot();
     if (root.isEmpty() || !QDir(root).exists()) {
-        SKIP("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES not available");
+        SKIP("VEGAS Pro 22 OFX plugins not available");
     }
     VegasVideoPluginCatalog::invalidateCache();
     VegasVideoPluginCatalog::discover({root});
@@ -268,7 +263,7 @@ TEST_CASE("OfxHost::paramsForSlot returns the real declared params of a Vegas OF
 
     const QString root = samplesVegasRoot();
     if (root.isEmpty() || !QDir(root).exists()) {
-        SKIP("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES not available");
+        SKIP("VEGAS Pro 22 OFX plugins not available");
     }
 
     VegasVideoPluginCatalog::invalidateCache();
@@ -306,7 +301,7 @@ TEST_CASE("Real VEGAS Chroma Blur OFX plug-in actually changes pixels",
 
     const QString root = samplesVegasRoot();
     if (root.isEmpty() || !QDir(root).exists()) {
-        SKIP("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES not available");
+        SKIP("VEGAS Pro 22 OFX plugins not available");
     }
 
     VegasVideoPluginCatalog::invalidateCache();
@@ -431,7 +426,7 @@ TEST_CASE("Transitions and generators are not video effects", "[video-fx][vegas-
     ensureQtApp(argc, argv);
     const QString root = samplesVegasRoot();
     if (root.isEmpty() || !QDir(root).exists()) {
-        SKIP("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES not available");
+        SKIP("VEGAS Pro 22 OFX plugins not available");
     }
     VegasVideoPluginCatalog::invalidateCache();
     const auto entries = VegasVideoPluginCatalog::discover({root});
@@ -493,7 +488,7 @@ TEST_CASE("Category chips match VEGAS for Creative / Utility / Color effects",
     ensureQtApp(argc, argv);
     const QString root = samplesVegasRoot();
     if (root.isEmpty() || !QDir(root).exists()) {
-        SKIP("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES not available");
+        SKIP("VEGAS Pro 22 OFX plugins not available");
     }
     VegasVideoPluginCatalog::invalidateCache();
     VegasVideoPluginCatalog::discover({root});
@@ -535,7 +530,7 @@ TEST_CASE("Rendering every AutoLooks preset does not fault inside the plug-in",
     ensureQtApp(argc, argv);
     const QString root = samplesVegasRoot();
     if (root.isEmpty() || !QDir(root).exists()) {
-        SKIP("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES not available");
+        SKIP("VEGAS Pro 22 OFX plugins not available");
     }
     VegasVideoPluginCatalog::invalidateCache();
     VegasVideoPluginCatalog::discover({root});
