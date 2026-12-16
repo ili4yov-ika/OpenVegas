@@ -1,3 +1,4 @@
+#include "VegasTestInstall.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -546,9 +547,9 @@ TEST_CASE("An effect out of a project renders with the settings the project stor
     // whatever VEGAS this machine has configured — here a 2018 install whose plug-in
     // refuses to render — and the test measures the machine instead of the code.
     const QString vegasRoot =
-        SamplePaths::resolveProjectPath(QStringLiteral("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES"));
-    if (!QDir(vegasRoot).exists()) {
-        SKIP("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES not available");
+        openvegas::test::vegasPro22Root();
+    if (!openvegas::test::hasVegasPro22Ofx(vegasRoot)) {
+        SKIP("VEGAS Pro 22 OFX plugins not available");
     }
     VegasVideoPluginCatalog::setDiscoveryRoots({vegasRoot});
 
@@ -677,9 +678,9 @@ TEST_CASE("Only the animated parameters carry curves", "[video-fx][ofx]")
 TEST_CASE("An animated effect from a project changes across the event", "[video-fx][ofx]")
 {
     const QString vegasRoot =
-        SamplePaths::resolveProjectPath(QStringLiteral("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES"));
-    if (!QDir(vegasRoot).exists()) {
-        SKIP("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES not available");
+        openvegas::test::vegasPro22Root();
+    if (!openvegas::test::hasVegasPro22Ofx(vegasRoot)) {
+        SKIP("VEGAS Pro 22 OFX plugins not available");
     }
     VegasVideoPluginCatalog::setDiscoveryRoots({vegasRoot});
 
