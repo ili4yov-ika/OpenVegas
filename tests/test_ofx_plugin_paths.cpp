@@ -101,10 +101,10 @@ TEST_CASE("Only the running platform's ABI is loadable", "[media][ofx][paths]")
     REQUIRE(loadable.contains(QStringLiteral("MacOS")));
     REQUIRE_FALSE(OfxPluginPaths::isArchLoadable(QStringLiteral("Win64")));
 #else
-    REQUIRE(loadable.contains(QStringLiteral("Linux-x86-64"))
+    REQUIRE((loadable.contains(QStringLiteral("Linux-x86-64"))
             || loadable.contains(QStringLiteral("Linux-arm-64"))
             || loadable.contains(QStringLiteral("Linux-x86"))
-            || loadable.contains(QStringLiteral("Linux-arm-32")));
+            || loadable.contains(QStringLiteral("Linux-arm-32"))));
     REQUIRE_FALSE(OfxPluginPaths::isArchLoadable(QStringLiteral("Win64")));
 #endif
 
