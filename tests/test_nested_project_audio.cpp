@@ -3,6 +3,8 @@
 
 #include "audio/AudioDecodeCache.h"
 #include "io/SamplePaths.h"
+#include "io/VegReader.h"
+#include "model/ProjectModel.h"
 #include "video/NestedFrameHook.h"
 #include "video/VideoFrameCache.h"
 #include "video/NestedProjectSource.h"
@@ -12,10 +14,42 @@
 #include <QImage>
 #include <QThread>
 #include <QFile>
+#include <QFileInfo>
 
 #include <cmath>
 
 using namespace openvegas;
+
+// Missing external media is an unavailable test fixture, not a decoder regression.
+static QString missingSourceVideo(const QString &vegPath, const QList<double> &times)
+{
+    QString error;
+    const VegOpenResult imported = VegReader::open(vegPath, &error);
+    if (!error.isEmpty()) {
+        return {}; // malformed projects should still fail normal assertions
+    }
+    ProjectModel model;
+    if (!model.applyVegImport(imported, vegPath)) {
+        return {};
+    }
+    for (double t : times) {
+        for (const Track &track : model.tracks()) {
+            if (track.kind != TrackKind::Video || track.muted) {
+                continue;
+            }
+            for (const TrackEvent &ev : track.events) {
+                if (t < ev.startSec || t >= ev.startSec + ev.lengthSec) {
+                    continue;
+                }
+                const QString media = model.mediaPathForEvent(ev);
+                if (!media.isEmpty() && !QFileInfo::exists(media)) {
+                    return media;
+                }
+            }
+        }
+    }
+    return {};
+}
 
 // A VEGAS project can be dropped on a timeline as a clip. The "media" is then a .veg,
 // which no decoder can open — so the track played silent while its waveform drew fine
@@ -90,6 +124,11 @@ TEST_CASE("A nested VEGAS project composes picture", "[video][nested-project]")
     if (!QFile::exists(veg)) {
         SKIP("nested project sample missing");
     }
+    const QString missing = missingSourceVideo(veg, {20.0, 240.0});
+    if (!missing.isEmpty()) {
+        SKIP("nested project source video is unavailable: " + missing.toStdString());
+    }
+
 
     REQUIRE(NestedProjectSource::isProjectMedia(veg));
     // A media file must not be mistaken for a project.
@@ -149,6 +188,11 @@ TEST_CASE("The frame caches reach a nested project only once the provider is ins
     if (!QFile::exists(veg)) {
         SKIP("nested project sample missing");
     }
+    const QString missing = missingSourceVideo(veg, {20.0, 24.0});
+    if (!missing.isEmpty()) {
+        SKIP("nested project source video is unavailable: " + missing.toStdString());
+    }
+
 
     // The seam exists so the filmstrip and preview caches need not know how a project is
     // loaded. Forgetting to install the provider would leave those clips silently black,
@@ -201,6 +245,11 @@ TEST_CASE("The preview cache itself returns a nested project's frame",
     if (!QFile::exists(veg)) {
         SKIP("nested project sample missing");
     }
+    const QString missing = missingSourceVideo(veg, {20.0});
+    if (!missing.isEmpty()) {
+        SKIP("nested project source video is unavailable: " + missing.toStdString());
+    }
+
     NestedProjectSource::installAsFrameProvider();
 
     // The last link: the cache the program monitor actually asks. Everything below it is
