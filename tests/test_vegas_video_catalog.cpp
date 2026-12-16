@@ -97,8 +97,8 @@ TEST_CASE("resolveVideoFxSlot maps Svfx chromablur to catalog entry", "[video-fx
     ensureQtApp(argc, argv);
 
     const QString root = samplesVegasRoot();
-    if (root.isEmpty()) {
-        SKIP("Vegas samples not available");
+    if (root.isEmpty() || !QDir(root).exists()) {
+        SKIP("SAMPLES/VEGAS-PRO-22-PROGRAM-FILES not available");
     }
     VegasVideoPluginCatalog::invalidateCache();
     VegasVideoPluginCatalog::discover({root});
