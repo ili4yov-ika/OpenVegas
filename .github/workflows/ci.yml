@@ -103,12 +103,10 @@ jobs:
         if: steps.build_app.outcome == 'success'
         run: cmake --build build --target openvegas_audio_tests openvegas_video_tests --parallel 2
 
-      - name: Install VEGAS Pro 22 (Windows)
+      - name: Download VEGAS Pro 22 (Windows)
         if: runner.os == 'Windows' && steps.build_app.outcome == 'success'
         shell: pwsh
-        timeout-minutes: 20
-        env:
-          VEGAS_INSTALL_ARGS: ${{ vars.VEGAS_PRO_22_INSTALL_ARGS }}
+        timeout-minutes: 35
         run: |
           $ErrorActionPreference = 'Stop'
           $url = 'https://archive.org/download/magix-vegas-pro-v-22-2025x-64/MAGIX_VEGAS_ProV22_2025x64.iso/MAGIX_VEGAS_ProV22_2025x64.exe'
@@ -132,21 +130,50 @@ jobs:
           }
           Write-Host "Installer SHA-256: $((Get-FileHash $installer -Algorithm SHA256).Hash)"
 
+      - name: Install VEGAS Pro 22 (Windows)
+        if: runner.os == 'Windows' && steps.build_app.outcome == 'success'
+        shell: pwsh
+        timeout-minutes: 12
+        env:
+          VEGAS_INSTALL_ARGS: ${{ vars.VEGAS_PRO_22_INSTALL_ARGS }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Join-Path $env:RUNNER_TEMP 'MAGIX_VEGAS_ProV22_2025x64.exe'
+          if (-not (Test-Path $installer)) { throw "Installer missing: $installer" }
           $signature = Get-AuthenticodeSignature -FilePath $installer
           if ($signature.Status -ne 'Valid') {
             throw "VEGAS Pro installer Authenticode signature invalid: $($signature.Status)"
           }
 
-          # This third-party EXE's unattended arguments have not been verified.
-          # Override the default /S via the VEGAS_PRO_22_INSTALL_ARGS repository variable.
+          # /S is provisional; the EXE's unattended switch is not vendor-confirmed.
+          # Override it with the VEGAS_PRO_22_INSTALL_ARGS repository variable.
           $arguments = $env:VEGAS_INSTALL_ARGS
           if ([string]::IsNullOrWhiteSpace($arguments)) { $arguments = '/S' }
-          $process = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru
-          if ($process.ExitCode -notin @(0, 3010)) {
-            throw "VEGAS Pro installation failed: exit code $($process.ExitCode)"
+          Write-Host "Launching installer with arguments: $arguments"
+          $process = Start-Process -FilePath $installer -ArgumentList $arguments -PassThru
+          $deadline = (Get-Date).AddMinutes(8)
+          try {
+            while (-not $process.HasExited -and (Get-Date) -lt $deadline) {
+              Start-Sleep -Seconds 15
+              $process.Refresh()
+              $children = @(Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $process.Id })
+              $details = ($children | ForEach-Object { "$($_.Name) [$($_.ProcessId)]" }) -join ', '
+              Write-Host "Installer PID $($process.Id) running. Direct children: $details"
+            }
+            if (-not $process.HasExited) {
+              throw "VEGAS Pro installer did not exit within 8 minutes; likely waiting for user interaction or unsupported silent arguments"
+            }
+            if ($process.ExitCode -notin @(0, 3010)) {
+              throw "VEGAS Pro installation failed: exit code $($process.ExitCode)"
+            }
+          }
+          finally {
+            $process.Refresh()
+            if (-not $process.HasExited) {
+              & taskkill.exe /PID $process.Id /T /F | Out-Host
+            }
           }
 
-          # A bootstrapper may exit successfully without installing the application.
           $locations = @(
             (Join-Path $env:ProgramFiles 'VEGAS\VEGAS Pro 22.0\vegas220.exe'),
             (Join-Path ${env:ProgramFiles(x86)} 'VEGAS\VEGAS Pro 22.0\vegas220.exe')
