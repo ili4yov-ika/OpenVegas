@@ -1,4 +1,5 @@
 #include "TestQtApp.h"
+#include "VegasTestInstall.h"
 
 #include "io/SamplePaths.h"
 #include "io/VegReader.h"
@@ -341,8 +342,9 @@ TEST_CASE("Titles & Text imports the anchor and every shadow field VEGAS's prese
     // anchor was not read at all, and shadow fields past 2000 bytes into a long text's
     // record came back as their defaults.
     const QString veg = samplePath(QStringLiteral("project_big--buck-bunny_titles-and-text.veg"));
-    const QString pkg = QDir(SamplePaths::samplesDir())
-                            .filePath(QStringLiteral("VEGAS-PRO-22-PROGRAM-FILES/OFX Video Plug-Ins/"
+    const QString vegasRoot = openvegas::test::vegasPro22Root();
+    const QString pkg = QDir(vegasRoot)
+                            .filePath(QStringLiteral("OFX Video Plug-Ins/"
                                                      "TitlesAndText.ofx.bundle/Contents/Presets/"
                                                      "PresetPackage.xml"));
     if (!QFileInfo::exists(veg) || !QFileInfo::exists(pkg)) {
