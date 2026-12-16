@@ -101,7 +101,7 @@ jobs:
 
       - name: Build tests
         if: steps.build_app.outcome == 'success'
-        run: cmake --build build --target openvegas_audio_tests openvegas_video_tests --parallel 2
+        run: cmake --build build --target openvegas_audio_tests openvegas_video_tests openvegas_media_tests --parallel 2
 
       - name: Download VEGAS Pro 22 (Windows)
         if: runner.os == 'Windows' && steps.build_app.outcome == 'success'
