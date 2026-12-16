@@ -41,6 +41,16 @@ jobs:
         if: runner.os == 'Windows'
         run: choco install ninja -y
 
+      - name: Install FFmpeg (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to install FFmpeg' }
+          $ffmpeg = 'C:\ProgramData\chocolatey\bin\ffmpeg.exe'
+          if (-not (Test-Path $ffmpeg)) { throw "FFmpeg missing after installation: $ffmpeg" }
+          & $ffmpeg -version | Select-Object -First 1
+
       - name: Install Ninja (macOS)
         if: runner.os == 'macOS'
         run: brew install ninja
