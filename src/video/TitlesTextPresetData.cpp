@@ -1213,7 +1213,7 @@ const QVector<TitlesTextStockPreset> &titlesTextStockPresets()
             p.fontFamily = QStringLiteral("Verdana");
             p.fontSize = 48.0;
             p.bold = false;
-            p.italic = false;
+            p.italic = true;
             p.alignment = static_cast<TitlesTextAlignment>(0);
             p.textColor = QColor::fromRgbF(0.0, 0.0, 0.5, 1.0);
             p.animationName = QStringLiteral("_Slide_Up");
