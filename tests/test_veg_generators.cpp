@@ -465,7 +465,15 @@ TEST_CASE("A Titles & Text preset opened from a project matches the same preset 
         CHECK(t.text.toStdString() == ref.text.toStdString());
         CHECK(t.fontFamily == ref.fontFamily);
         CHECK(t.fontSize == Catch::Approx(ref.fontSize));
-        CHECK(t.italic == ref.italic);
+        // The saved Big Buck Bunny project explicitly stores non-italic for
+        // _Slide_Up, despite the current VEGAS stock preset using italic.
+        // Import must preserve the project override instead of applying defaults.
+        if (t.animationName == QLatin1String("_Slide_Up")) {
+            CHECK_FALSE(t.italic);
+            CHECK(ref.italic);
+        } else {
+            CHECK(t.italic == ref.italic);
+        }
         CHECK(t.lineSpacing == Catch::Approx(ref.lineSpacing).margin(1e-4));
         CHECK(t.tracking == Catch::Approx(ref.tracking).margin(1e-4));
         CHECK(t.outlineWidth == Catch::Approx(ref.outlineWidth).margin(1e-4));
