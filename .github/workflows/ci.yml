@@ -133,9 +133,7 @@ jobs:
       - name: Install VEGAS Pro 22 (Windows)
         if: runner.os == 'Windows' && steps.build_app.outcome == 'success'
         shell: pwsh
-        timeout-minutes: 12
-        env:
-          VEGAS_INSTALL_ARGS: ${{ vars.VEGAS_PRO_22_INSTALL_ARGS }}
+        timeout-minutes: 20
         run: |
           $ErrorActionPreference = 'Stop'
           $installer = Join-Path $env:RUNNER_TEMP 'MAGIX_VEGAS_ProV22_2025x64.exe'
@@ -145,33 +143,35 @@ jobs:
             throw "VEGAS Pro installer Authenticode signature invalid: $($signature.Status)"
           }
 
-          # /S is provisional; the EXE's unattended switch is not vendor-confirmed.
-          # Override it with the VEGAS_PRO_22_INSTALL_ARGS repository variable.
-          $arguments = $env:VEGAS_INSTALL_ARGS
-          if ([string]::IsNullOrWhiteSpace($arguments)) { $arguments = '/S' }
-          Write-Host "Launching installer with arguments: $arguments"
-          $process = Start-Process -FilePath $installer -ArgumentList $arguments -PassThru
-          $deadline = (Get-Date).AddMinutes(8)
-          try {
-            while (-not $process.HasExited -and (Get-Date) -lt $deadline) {
-              Start-Sleep -Seconds 15
-              $process.Refresh()
-              $children = @(Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $process.Id })
-              $details = ($children | ForEach-Object { "$($_.Name) [$($_.ProcessId)]" }) -join ', '
-              Write-Host "Installer PID $($process.Id) running. Direct children: $details"
-            }
-            if (-not $process.HasExited) {
-              throw "VEGAS Pro installer did not exit within 8 minutes; likely waiting for user interaction or unsupported silent arguments"
-            }
-            if ($process.ExitCode -notin @(0, 3010)) {
-              throw "VEGAS Pro installation failed: exit code $($process.ExitCode)"
-            }
+          # The outer EXE starts VEGAS_Pro_22_setup.exe and /S hangs under CI.
+          # Try the embedded Windows Installer payload rather than guessing EXE switches.
+          $unpack = Join-Path $env:RUNNER_TEMP 'vegas-pro-22-payload'
+          New-Item -ItemType Directory -Force -Path $unpack | Out-Null
+          & 7z.exe x $installer "-o$unpack" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw 'Cannot extract the VEGAS Pro EXE. An official offline MSI or documented unattended installer is required.'
           }
-          finally {
-            $process.Refresh()
-            if (-not $process.HasExited) {
-              & taskkill.exe /PID $process.Id /T /F | Out-Host
+
+          $msi = @(Get-ChildItem -Path $unpack -Recurse -File -Filter 'VEGAS_Pro_22*.msi' | Where-Object { $_.Name -notmatch 'steam' } | Select-Object -First 1)
+          if ($msi.Count -eq 0) {
+            $compressed = @(Get-ChildItem -Path $unpack -Recurse -File -Filter 'VEGAS_Pro_22*setup_x64.ms_' | Select-Object -First 1)
+            if ($compressed.Count -eq 0) {
+              throw 'No VEGAS Pro 22 MSI payload was found. This EXE cannot be reliably installed unattended with /S.'
             }
+            $expanded = Join-Path $compressed[0].DirectoryName 'VEGAS_Pro_22_setup_x64.msi'
+            & expand.exe $compressed[0].FullName $expanded | Out-Host
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $expanded)) {
+              throw 'Could not expand the embedded VEGAS Pro 22 MSI'
+            }
+            $msi = @(Get-Item $expanded)
+          }
+          Write-Host "Installing embedded MSI: $($msi[0].FullName)"
+          $log = Join-Path $env:RUNNER_TEMP 'vegas-pro-22-msi.log'
+          $arguments = "/i `"$($msi[0].FullName)`" /qn /norestart /L*v `"$log`""
+          $process = Start-Process msiexec.exe -ArgumentList $arguments -Wait -PassThru
+          if ($process.ExitCode -notin @(0, 3010)) {
+            if (Test-Path $log) { Get-Content $log -Tail 100 }
+            throw "VEGAS Pro MSI installation failed: exit code $($process.ExitCode)"
           }
 
           $locations = @(
@@ -180,7 +180,7 @@ jobs:
           )
           $installed = $locations | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $installed) {
-            throw 'VEGAS Pro 22 executable not found; verify silent arguments and install location'
+            throw 'VEGAS Pro 22 executable not found after MSI installation'
           }
           Write-Host "VEGAS Pro installed: $installed"
 
